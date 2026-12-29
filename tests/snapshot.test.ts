@@ -109,6 +109,29 @@ describe("snapshot publication", () => {
     assert.equal(prepareSnapshotPublication(current, previous).latest.items.length, 0);
   });
 
+  it("accepts a previous baseline that contains items from a retired source", () => {
+    // 回归：来源下线（如 epic）后，旧基线含已下线来源的条目，发布不能因此永久卡死。
+    const previous = publicationSnapshot();
+    previous.items.push({
+      title: "Alien: Isolation",
+      url: "https://store.epicgames.com/zh-CN/p/alien-isolation",
+      sourceId: "epic",
+      sourceName: "Epic",
+      category: "游戏",
+      publishedAt: "2026-11-10T16:00:00.000Z",
+      publishedAtBeijing: "2026-11-11 00:00",
+      expiresAt: "2026-11-11T16:00:00.000Z",
+      expiresAtBeijing: "2026-11-12 00:00",
+      firstSeenAt: previous.fetchedAt,
+      isNew: false,
+    });
+    const current = publicationSnapshot();
+    current.fetchedAt = "2026-11-11T10:00:00Z";
+    const publication = prepareSnapshotPublication(current, previous);
+    assert.equal(readPublicSnapshot(publication.latest) !== null, true);
+    assert.equal(publication.latest.items.some((item) => item.sourceId === "epic"), false);
+  });
+
   it("keeps the original snapshot and time on total failure and rejects a failed initial publication", () => {
     const baseline = prepareSnapshotPublication(publicationSnapshot(), null).latest;
     const failed = { ...publicationSnapshot([]), fetchedAt: "2026-11-11T10:00:00Z", sourceHealth: { ok: 0, total: 7 }, roundStatus: "failed" as const };

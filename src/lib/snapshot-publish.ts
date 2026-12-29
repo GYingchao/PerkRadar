@@ -59,8 +59,13 @@ function activeItem(item: DealSnapshotItem, firstSeenAt: string, now: number): D
 }
 
 /** 将本轮结果晋升为公开快照；全失败保留旧时间，部分失败保留各来源有效旧条目。 */
-export function prepareSnapshotPublication(current: DealSnapshot, previous: DealSnapshot | null): SnapshotPublication {
+export function prepareSnapshotPublication(current: DealSnapshot, previousInput: DealSnapshot | null): SnapshotPublication {
   if (!readPublicSnapshot(current)) throw new Error("本轮快照格式无效，停止发布");
+  // 上一轮基线可能由旧来源集合发布（如 epic 已下线）；剔除已下线来源的条目后再校验，
+  // 否则每次来源集合变更都会永久卡住后续发布。输出基线不含这些条目，校验自然恢复严格。
+  const previous = previousInput
+    ? { ...previousInput, items: previousInput.items.filter((item) => SOURCE_DEFS.some((s) => s.id === item.sourceId)) }
+    : null;
   if (previous && !readPublicSnapshot(previous)) throw new Error("上一轮快照格式无效，停止发布");
   const status: SnapshotPublishStatus = {
     attemptedAt: current.fetchedAt,
