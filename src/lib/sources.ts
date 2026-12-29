@@ -1,7 +1,6 @@
 import { fetchText, type FetchLike } from "./http";
 import { resilientSource } from "./source-resilience";
 import { logEvent } from "./log";
-import { parseEpicFreeGames } from "./parse/epic";
 import { parseFeed } from "./parse/feed";
 import { parseLinuxDoMarkdown } from "./parse/linuxdo";
 import { SOURCE_DEFS, type SourceDef } from "./source-defs";
@@ -56,14 +55,6 @@ export async function loadSource(
   let items: ParsedItem[];
   if (source.id === "linuxdo") {
     items = parseLinuxDoMarkdown(fetched.body, ctx.now);
-  } else if (source.id === "epic") {
-    let payload: unknown;
-    try {
-      payload = JSON.parse(fetched.body);
-    } catch {
-      throw new Error("Epic 响应不是 JSON");
-    }
-    items = parseEpicFreeGames(payload, ctx.now);
   } else {
     items = parseFeed(fetched.body, ctx.now);
   }

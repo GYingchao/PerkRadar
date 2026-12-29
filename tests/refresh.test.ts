@@ -10,55 +10,6 @@ const RECENT = "Sun, 07 Nov 2026 00:00:00 +0000";
 const OLD = "Sun, 31 Oct 2026 23:59:59 +0000";
 const EXACT = "Sun, 01 Nov 2026 00:00:00 +0000";
 
-function epicPayload(titles: { title: string; slug: string; end: string }[]) {
-  return JSON.stringify({
-    data: {
-      Catalog: {
-        searchStore: {
-          elements: titles.map((game) => ({
-            title: game.title,
-            description: "SYNTHETIC epic description",
-            productSlug: game.slug,
-            price: { totalPrice: { discountPrice: 0 } },
-            promotions: {
-              promotionalOffers: [
-                {
-                  promotionalOffers: [
-                    {
-                      startDate: "2026-11-05T00:00:00.000Z",
-                      endDate: game.end,
-                      discountSetting: { discountPercentage: 0 },
-                    },
-                  ],
-                },
-              ],
-            },
-          })),
-        },
-      },
-    },
-  });
-}
-
-/** A healthy catalog with no current free promotion: the normal "game left" case. */
-function epicPayloadWithoutFreePromotions(): string {
-  return JSON.stringify({
-    data: {
-      Catalog: {
-        searchStore: {
-          elements: [
-            {
-              title: "SYNTHETIC paid game",
-              productSlug: "synthetic-paid",
-              price: { totalPrice: { discountPrice: 999 } },
-              promotions: { promotionalOffers: [] },
-            },
-          ],
-        },
-      },
-    },
-  });
-}
 
 function bodies(overrides: Record<string, string> = {}): Record<string, string> {
   return {
@@ -78,9 +29,6 @@ function bodies(overrides: Record<string, string> = {}): Record<string, string> 
         link: "https://www.v2ex.com/t/10?utm_source=feed#reply9",
         published: "2026-11-07T00:00:00Z",
       },
-    ]),
-    epic: epicPayload([
-      { title: "SYNTHETIC 喜加一", slug: "synthetic-free", end: "2026-11-10T00:00:00.000Z" },
     ]),
     nodeseek: rssFeed([
       {
@@ -109,7 +57,6 @@ function fetchFrom(map: Record<string, string>, fail: string[] = []): FetchLike 
     const key = Object.keys(map).find((name) => {
       if (name === "linuxdo") return url.includes("r.jina.ai");
       if (name === "v2ex") return url.includes("v2ex.com");
-      if (name === "epic") return url.includes("epicgames.com");
       if (name === "nodeseek") return url.includes("nodeseek.com");
       if (name === "appinn") return url.includes("appinn.com");
       if (name === "ghxi") return url.includes("ghxi.com");
@@ -144,12 +91,10 @@ describe("refresh", { concurrency: false }, () => {
     assert.equal(v2ex?.category, "低价优惠");
     const member = board.deals.find((deal) => deal.title === "SYNTHETIC 会员打折");
     assert.equal(member?.category, "会员订阅");
-    const game = board.deals.find((deal) => deal.sourceId === "epic");
-    assert.equal(game?.category, "游戏");
-    assert.equal(game?.expiresLabel, "2026-11-10 08:00");
+    assert.equal(board.deals.some((deal) => deal.sourceId === "epic"), false);
     assert.equal(board.sources.find((source) => source.id === "iplaysoft")?.lastFinalUrl, "https://feed.iplaysoft.com/");
     assert.equal(board.newCount, board.deals.length);
-    assert.equal(board.sourceHealth.ok, 7);
+    assert.equal(board.sourceHealth.ok, 6);
     assert.equal(board.refreshInProgress, false);
 
     const second = await runRefresh({
@@ -205,44 +150,7 @@ describe("refresh", { concurrency: false }, () => {
     assert.equal(failure?.error, "HTTP 503");
     assert.equal(after.deals.find((item) => item.id === before!.id)?.isNew, false);
     assert.equal(after.roundStatus, "partial");
-    assert.equal(after.sourceHealth.ok, 6);
-  });
-
-  it("removes an Epic game that is no longer free without touching a failed Epic round", async () => {
-    useMemoryDb();
-    await runRefresh({ trigger: "schedule", now: NOW, fetchImpl: fetchFrom(bodies()) });
-    const removed = await runRefresh({
-      trigger: "schedule",
-      now: NOW + 60_000,
-      fetchImpl: fetchFrom(bodies({ epic: epicPayloadWithoutFreePromotions() })),
-    });
-    assert.equal(removed.deals.some((deal) => deal.sourceId === "epic"), false);
-
-    await runRefresh({
-      trigger: "schedule",
-      now: NOW + 120_000,
-      fetchImpl: fetchFrom(bodies()),
-    });
-    const failed = await runRefresh({
-      trigger: "schedule",
-      now: NOW + 180_000,
-      fetchImpl: fetchFrom(bodies(), ["epic"]),
-    });
-    assert.equal(failed.deals.some((deal) => deal.sourceId === "epic"), true);
-    assert.ok(failed.failures.some((item) => item.sourceId === "epic"));
-  });
-
-  it("treats an empty Epic catalog as a failed source and keeps stored rows", async () => {
-    useMemoryDb();
-    await runRefresh({ trigger: "schedule", now: NOW, fetchImpl: fetchFrom(bodies()) });
-    assert.equal(listDeals().filter((deal) => deal.sourceId === "epic").length, 1);
-    const board = await runRefresh({
-      trigger: "schedule",
-      now: NOW + 60_000,
-      fetchImpl: fetchFrom(bodies({ epic: epicPayload([]) })),
-    });
-    assert.equal(board.deals.filter((deal) => deal.sourceId === "epic").length, 1);
-    assert.ok(board.failures.some((item) => item.sourceId === "epic"));
+    assert.equal(after.sourceHealth.ok, 5);
   });
 
   it("rejects overlapping refresh and manual cooldown, while a schedule may follow", async () => {
@@ -303,7 +211,7 @@ describe("refresh", { concurrency: false }, () => {
     });
     assert.equal(listDeals().length, before);
     assert.equal(board.roundStatus, "failed");
-    assert.equal(board.failures.length, 7);
+    assert.equal(board.failures.length, 6);
     assert.ok(board.failures.every((failure) => failure.error === "超时"));
     assert.equal(board.newCount, 0);
   });

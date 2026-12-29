@@ -26,12 +26,6 @@ export const SOURCE_DEFS: SourceDef[] = [
     allowedHosts: ["v2ex.com"],
   },
   {
-    id: "epic",
-    name: "Epic",
-    url: "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=zh-CN&country=CN&allowCountries=CN",
-    allowedHosts: ["store.epicgames.com"],
-  },
-  {
     id: "nodeseek",
     name: "NodeSeek",
     url: "https://rss.nodeseek.com/",

@@ -131,7 +131,6 @@ function applySource(loaded: LoadedSource, roundId: number, now: number): number
   }
 
   let inserted = 0;
-  const epicKeep = new Set<string>();
   for (const item of loaded.items) {
     let canonical: string;
     try {
@@ -148,10 +147,11 @@ function applySource(loaded: LoadedSource, roundId: number, now: number): number
     if (!title) continue;
     const existing = findDealByCanonical(canonical);
     if (existing && existing.sourceId !== loaded.sourceId) {
-      if (loaded.sourceId === "epic") epicKeep.add(existing.canonicalUrl);
       continue;
     }
     const category = classify(title, loaded.sourceId);
+    // 用户不关心游戏内容：分类为「游戏」的条目直接不入库。
+    if (category === "游戏") continue;
     if (!existing) {
       insertDeal({
         canonicalUrl: canonical,
@@ -177,13 +177,6 @@ function applySource(loaded: LoadedSource, roundId: number, now: number): number
         expiresAt,
         updatedAt: now,
       });
-    }
-    if (loaded.sourceId === "epic") epicKeep.add(canonical);
-  }
-
-  if (loaded.sourceId === "epic") {
-    for (const deal of listDeals()) {
-      if (deal.sourceId === "epic" && !epicKeep.has(deal.canonicalUrl)) deleteDeal(deal.id);
     }
   }
 

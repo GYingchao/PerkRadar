@@ -119,14 +119,14 @@ describe("snapshot publication", () => {
     assert.throws(() => prepareSnapshotPublication(failed, null), /没有有效历史/);
   });
 
-  it("removes expired entries and withdraws old Epic entries after a successful empty Epic response", () => {
+  it("drops game entries from the published snapshot", () => {
     const first = publicationSnapshot();
-    first.items.push({ ...first.items[0]!, sourceId: "epic", sourceName: "Epic", url: "https://store.epicgames.com/zh-CN/p/synthetic" });
-    const next = publicationSnapshot([]);
-    next.sources.push({ id: "epic", name: "Epic", ok: true, fetched: 0, inserted: 0, error: null, finalUrl: null });
-    assert.equal(prepareSnapshotPublication(next, first).latest.items.some((item) => item.sourceId === "epic"), false);
-    next.fetchedAt = "2026-11-12T16:00:00Z";
-    assert.equal(prepareSnapshotPublication(next, first).latest.items.length, 0);
+    const gameItem = { ...first.items[0]!, url: "https://linux.do/t/topic/game-1", category: "游戏" };
+    first.items.push(gameItem);
+    const next = publicationSnapshot([...first.items]);
+    const published = prepareSnapshotPublication(next, first);
+    assert.equal(published.latest.items.some((item) => item.category === "游戏"), false);
+    assert.ok(published.latest.items.some((item) => item.url === first.items[0]!.url));
   });
 
   it("refuses damaged or offsite snapshots rather than treating them as an empty baseline", () => {

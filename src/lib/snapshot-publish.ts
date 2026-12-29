@@ -76,14 +76,14 @@ export function prepareSnapshotPublication(current: DealSnapshot, previous: Deal
   const now = Date.parse(current.fetchedAt);
   const oldItems = new Map((previous?.items ?? []).map((item) => [canonicalUrl(item.url), item]));
   const merged = new Map<string, DealSnapshotItem>();
-  const epicOk = current.sources.some((source) => source.id === "epic" && source.ok === true);
   for (const item of oldItems.values()) {
-    // Epic 的成功响应是完整的当前免费集合；不能把已撤下的促销从旧快照补回来。
-    if (item.sourceId === "epic" && epicOk) continue;
+    // 历史快照中的游戏条目不再保留（Epic 源已移除、游戏内容不再抓取）。
+    if (item.sourceId === "epic" || item.category === "游戏") continue;
     const active = activeItem(item, item.firstSeenAt ?? previous!.fetchedAt, now);
     if (active) merged.set(active.url, active);
   }
   for (const item of current.items) {
+    if (item.sourceId === "epic" || item.category === "游戏") continue;
     const key = canonicalUrl(item.url);
     const old = oldItems.get(key);
     const firstSeenAt = old?.firstSeenAt ?? (old ? previous!.fetchedAt : current.fetchedAt);
