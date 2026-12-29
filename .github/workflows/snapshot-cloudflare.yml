@@ -105,6 +105,15 @@ jobs:
           name: snapshot-cloudflare-source-report
           path: reports/live-fetch-summary.json
           if-no-files-found: warn
+      # wrangler 只在交互式 OAuth 登录下才会自动创建项目；用 API Token 部署时必须显式创建，
+      # 否则报 "Project not found" (code 8000007)。已存在时报错属预期，忽略即可。
+      - name: Ensure the Pages project exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@3.90.0 pages project create "$CF_PAGES_PROJECT" --production-branch=main \
+            || echo "Project already exists (or creation skipped); continuing."
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
