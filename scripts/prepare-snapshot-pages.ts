@@ -1,11 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
-import { prepareSnapshotPublication, readPublicSnapshot } from "../src/lib/snapshot-publish";
+import {
+  prepareSnapshotPublication,
+  readBaselineSnapshot,
+  readPublicSnapshot,
+} from "../src/lib/snapshot-publish";
 
 /** 从文件读取经过校验的公开快照；只有可选历史文件不存在时才返回 null。 */
 function loadSnapshot(file: string, optional: boolean) {
   if (optional && !fs.existsSync(file)) return null;
-  const snapshot = readPublicSnapshot(JSON.parse(fs.readFileSync(file, "utf8")));
+  const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+  // 历史基线放宽：剔除已下线来源的条目后再校验；当前轮保持严格。
+  const snapshot = optional ? readBaselineSnapshot(parsed) : readPublicSnapshot(parsed);
   if (!snapshot) throw new Error(`${path.basename(file)} 不是有效的公开快照，停止发布`);
   return snapshot;
 }

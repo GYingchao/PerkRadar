@@ -58,6 +58,14 @@ function activeItem(item: DealSnapshotItem, firstSeenAt: string, now: number): D
   };
 }
 
+/** 读取上一轮基线：先剔除已下线来源的条目再校验（旧基线可能由后来下线的来源发布）。 */
+export function readBaselineSnapshot(value: unknown): PublishedSnapshot | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as PublishedSnapshot;
+  const items = raw.items.filter((item) => SOURCE_DEFS.some((s) => s.id === item.sourceId));
+  return readPublicSnapshot({ ...raw, items });
+}
+
 /** 将本轮结果晋升为公开快照；全失败保留旧时间，部分失败保留各来源有效旧条目。 */
 export function prepareSnapshotPublication(current: DealSnapshot, previousInput: DealSnapshot | null): SnapshotPublication {
   if (!readPublicSnapshot(current)) throw new Error("本轮快照格式无效，停止发布");
